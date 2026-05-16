@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KMUTT CTF — Crypto Challenge</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #00ff9d;
+    --green-dim: #00c97a;
+    --green-glow: rgba(0,255,157,0.15);
+    --red: #ff4d6d;
+    --yellow: #ffd166;
+    --bg: #0a0e14;
+    --bg2: #0f1520;
+    --bg3: #151e2d;
+    --border: rgba(0,255,157,0.2);
+    --text: #c8d8e8;
+    --text-dim: #6b8098;
+    --font-mono: 'IBM Plex Mono', 'Share Tech Mono', monospace;
+    --font-body: 'IBM Plex Sans Thai', sans-serif;
+  }
+
+  html { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; }
+
+  body { min-height: 100vh; position: relative; overflow-x: hidden; }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none; z-index: 999;
+  }
+
+  /* Grid background */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,157,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,157,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrap { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 4rem; position: relative; z-index: 1; }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 3rem; padding-top: 1rem; }
+
+  .header .badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--green);
+    border: 1px solid var(--border);
+    padding: 4px 14px;
+    margin-bottom: 1.2rem;
+    animation: pulse-border 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { border-color: rgba(0,255,157,0.2); }
+    50% { border-color: rgba(0,255,157,0.6); }
+  }
+
+  .header h1 {
+    font-family: var(--font-mono);
+    font-size: clamp(1.6rem, 4vw, 2.6rem);
+    font-weight: 500;
+    color: #fff;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+    margin-bottom: 0.5rem;
+  }
+
+  .header h1 span { color: var(--green); }
+
+  .header .subtitle {
+    font-size: 0.95rem;
+    color: var(--text-dim);
+    margin-top: 0.75rem;
+    font-weight: 300;
+  }
+
+  /* Divider */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green-dim), transparent);
+    margin: 2rem 0;
+    opacity: 0.4;
+  }
+
+  /* Scenario block */
+  .scenario {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+    position: relative;
+  }
+
+  .scenario .label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  .scenario p {
+    font-size: 0.9rem;
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  .scenario p + p { margin-top: 0.5rem; }
+
+  .scenario strong { color: #fff; font-weight: 500; }
+
+  /* Info grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .info-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 1rem 1.2rem;
+  }
+
+  .info-card .ic-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 0.4rem;
+  }
+
+  .info-card .ic-val {
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+
+  .diff-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 10px;
+    background: rgba(255,209,102,0.1);
+    color: var(--yellow);
+    border: 1px solid rgba(255,209,102,0.3);
+  }
+
+  /* Payload box */
+  .payload-box {
+    background: var(--bg);
+    border: 1px solid rgba(0,255,157,0.3);
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .payload-box .pl-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  .payload-box .pl-code {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--yellow);
+    word-break: break-all;
+    line-height: 1.6;
+  }
+
+  /* Steps section */
+  .steps-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .step {
+    display: flex;
+    gap: 1.2rem;
+    margin-bottom: 1.5rem;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--green);
+    min-width: 2rem;
+    line-height: 1;
+    padding-top: 2px;
+  }
+
+  .step-body { flex: 1; }
+
+  .step-body h3 {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #fff;
+    margin-bottom: 0.4rem;
+  }
+
+  .step-body p {
+    font-size: 0.875rem;
+    color: var(--text);
+    line-height: 1.65;
+    margin-bottom: 0.5rem;
+  }
+
+  /* Decoder panel */
+  .decoder {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+    margin-top: 2rem;
+  }
+
+  .decoder-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .decoder-title::before {
+    content: '>';
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  .stage {
+    margin-bottom: 1.25rem;
+    opacity: 0.3;
+    transition: opacity 0.4s;
+  }
+
+  .stage.active, .stage.done { opacity: 1; }
+
+  .stage-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 0.6rem;
+  }
+
+  .stage-icon {
+    width: 22px; height: 22px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+
+  .stage.active .stage-icon { border-color: var(--green); color: var(--green); }
+  .stage.done .stage-icon { background: var(--green); color: #000; border-color: var(--green); }
+
+  .stage-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    transition: color 0.3s;
+  }
+
+  .stage.active .stage-label, .stage.done .stage-label { color: var(--text); }
+
+  .stage-output {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    background: var(--bg);
+    border: 1px solid rgba(255,255,255,0.05);
+    padding: 0.75rem 1rem;
+    color: var(--text-dim);
+    word-break: break-all;
+    line-height: 1.6;
+    min-height: 42px;
+    transition: all 0.4s;
+  }
+
+  .stage.active .stage-output { border-color: rgba(0,255,157,0.15); color: var(--text); }
+  .stage.done .stage-output { border-color: rgba(0,255,157,0.25); color: #c8fce0; }
+
+  /* Input area */
+  .input-area { margin-top: 1.5rem; }
+
+  .input-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid rgba(0,255,157,0.25);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    padding: 0.7rem 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+    caret-color: var(--green);
+  }
+
+  input[type="text"]:focus { border-color: var(--green); }
+  input[type="text"]::placeholder { color: var(--text-dim); }
+
+  .btn-row { display: flex; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
+
+  button {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 1px;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--green);
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  button:hover { background: var(--green-glow); border-color: var(--green); }
+  button:active { transform: scale(0.97); }
+
+  button.secondary { color: var(--text-dim); border-color: rgba(255,255,255,0.08); }
+  button.secondary:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.15); color: var(--text); }
+
+  /* Hint */
+  .hint-box {
+    background: rgba(255,209,102,0.05);
+    border: 1px solid rgba(255,209,102,0.2);
+    padding: 0.9rem 1.2rem;
+    margin-top: 1rem;
+    display: none;
+  }
+
+  .hint-box.show { display: block; }
+
+  .hint-box p {
+    font-size: 0.85rem;
+    color: var(--yellow);
+    line-height: 1.65;
+  }
+
+  .hint-box .hint-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: rgba(255,209,102,0.6);
+    text-transform: uppercase;
+    margin-bottom: 0.4rem;
+  }
+
+  /* Flag result */
+  .flag-result {
+    background: rgba(0,255,157,0.05);
+    border: 1px solid rgba(0,255,157,0.4);
+    padding: 1.2rem 1.5rem;
+    margin-top: 1.2rem;
+    display: none;
+    animation: reveal 0.5s ease;
+  }
+
+  .flag-result.show { display: block; }
+
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .flag-result .fl-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .flag-result .fl-flag {
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    font-weight: 500;
+    color: var(--green);
+    word-break: break-all;
+  }
+
+  .flag-result .fl-msg {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-top: 0.5rem;
+  }
+
+  /* Wrong answer */
+  .wrong-msg {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 0.5rem;
+    display: none;
+  }
+  .wrong-msg.show { display: block; }
+
+  /* Auto decode section */
+  .auto-decode-btn {
+    color: var(--text-dim);
+    border-color: rgba(255,255,255,0.08);
+    font-size: 11px;
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    height: 2px;
+    background: rgba(0,255,157,0.1);
+    margin-bottom: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--green);
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+
+  /* Objectives */
+  .obj-list { list-style: none; }
+
+  .obj-list li {
+    font-size: 0.875rem;
+    color: var(--text);
+    padding: 0.4rem 0;
+    padding-left: 1.2rem;
+    position: relative;
+    line-height: 1.6;
+  }
+
+  .obj-list li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--green);
+    font-family: var(--font-mono);
+  }
+
+  /* Tools hint */
+  .tools-hint {
+    background: var(--bg3);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 0.9rem 1.2rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .tools-hint .th-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    flex-shrink: 0;
+    padding-top: 2px;
+  }
+
+  .tools-hint .th-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .tools-hint a {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    text-decoration: none;
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 3px 10px;
+    transition: all 0.2s;
+  }
+
+  .tools-hint a:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+  /* Section separator */
+  .sec-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sec-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+  }
+
+  /* Copy btn */
+  .copy-btn {
+    font-size: 10px;
+    padding: 2px 8px;
+    margin-left: 8px;
+    vertical-align: middle;
+    opacity: 0.6;
+  }
+
+  .copy-btn:hover { opacity: 1; }
+
+  @media (max-width: 600px) {
+    .step { flex-direction: column; gap: 0.5rem; }
+    .step-num { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="badge">KMUTT — Cybersecurity Lab</div>
+    <h1>Blue Team <span>CTF</span><br>Crypto Investigation</h1>
+    <p class="subtitle">ฝึกปฏิบัติทักษะการวิเคราะห์การเข้ารหัสในสถานการณ์จริง</p>
+  </div>
+
+  <!-- Scenario -->
+  <div class="sec-title">Mission Briefing</div>
+
+  <div class="scenario">
+    <div class="label">// incident report — classified</div>
+    <p>ทีม SOC ตรวจพบ <strong>traffic ผิดปกติ</strong> ออกจากเครื่องภายในองค์กร เมื่อวิเคราะห์ packet dump พบว่ามีการส่งข้อมูลที่ถูก obfuscate ไปยัง external server</p>
+    <p>Analyst สกัด payload ต่อไปนี้ออกมาได้จาก HTTP request body และเชื่อว่าเป็น <strong>คำสั่งลับ (covert command)</strong> ที่ผู้โจมตีส่งให้ implant บนเครื่องเหยื่อ</p>
+    <p>ภารกิจของคุณคือ <strong>ถอดรหัส payload</strong> และระบุ flag ที่ซ่อนอยู่ในรูปแบบ <code style="font-family:var(--font-mono);color:var(--green);font-size:0.85em">KMUTT_CTF{...}</code></p>
+  </div>
+
+  <!-- Metadata -->
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="ic-label">Category</div>
+      <div class="ic-val">Cryptography / Encoding</div>
+    </div>
+    <div class="info-card">
+      <div class="ic-label">Difficulty</div>
+      <div class="ic-val"><span class="diff-badge">Medium</span></div>
+    </div>
+    <div class="info-card">
+      <div class="ic-label">Objective</div>
+      <div class="ic-val">ระบุและถอดรหัส 2 ชั้น</div>
+    </div>
+    <div class="info-card">
+      <div class="ic-label">Flag Format</div>
+      <div class="ic-val" style="font-family:var(--font-mono);font-size:0.8rem">KMUTT_CTF{...}</div>
+    </div>
+  </div>
+
+  <!-- Payload -->
+  <div class="payload-box">
+    <div class="pl-label">// intercepted payload</div>
+    <div class="pl-code" id="payload-text">WE1IR0dfUEdTe1BlbGNnMF9OYTR5bGYxZl9GaGNjM2ZmfQ==</div>
+    <button class="copy-btn secondary" onclick="copyPayload()" style="margin-top:0.6rem">copy</button>
+  </div>
+
+  <!-- Tools -->
+  <div class="tools-hint">
+    <div class="th-label">Tools</div>
+    <div class="th-links">
+      <a href="https://gchq.github.io/CyberChef/" target="_blank" rel="noopener">CyberChef ↗</a>
+      <a href="https://www.base64decode.org/" target="_blank" rel="noopener">Base64Decode ↗</a>
+      <a href="https://rot13.com/" target="_blank" rel="noopener">ROT13.com ↗</a>
+      <a href="https://dcode.fr/" target="_blank" rel="noopener">dCode ↗</a>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Objectives -->
+  <div class="sec-title">Learning Objectives</div>
+  <ul class="obj-list" style="margin-bottom:2rem">
+    <li>ระบุประเภทการ encoding จากลักษณะของ ciphertext (character set, padding)</li>
+    <li>ใช้เครื่องมือ CyberChef หรือเครื่องมืออื่นในการถอดรหัสแบบหลายชั้น</li>
+    <li>เข้าใจเทคนิค obfuscation ที่ผู้โจมตีใช้เพื่อหลบหลีกการตรวจจับ (C2 traffic)</li>
+    <li>สร้าง decoding pipeline อัตโนมัติเพื่อวิเคราะห์ IOC ในอนาคต</li>
+  </ul>
+
+  <!-- Walkthrough steps -->
+  <div class="sec-title">Walkthrough</div>
+
+  <div class="step">
+    <div class="step-num">01</div>
+    <div class="step-body">
+      <h3>สังเกต pattern ของ payload</h3>
+      <p>พิจารณา character set ที่ใช้: ตัวอักษรพิมพ์ใหญ่-เล็ก, ตัวเลข, และอักขระพิเศษ <code style="font-family:var(--font-mono);color:var(--yellow);font-size:0.85em">+/=</code>  สิ่งที่โดดเด่นที่สุดคือ <strong>= ที่ต่อท้าย</strong> ซึ่งเป็น padding character ของการเข้ารหัสแบบ <strong>Base64</strong></p>
+      <p>Base64 ใช้ 64 ตัวอักษรในการแทนค่า binary data และเติม <code style="font-family:var(--font-mono);color:var(--yellow);font-size:0.85em">=</code> เพื่อให้ความยาวเป็นทวีคูณของ 4</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">02</div>
+    <div class="step-body">
+      <h3>Decode Base64</h3>
+      <p>นำ payload ไป decode ด้วย From Base64 ใน CyberChef หรือเครื่องมืออื่น จะได้ข้อความกลาง ลองสังเกต pattern ที่ได้ — คุณเห็นโครงสร้างที่คุ้นเคยไหม?</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">03</div>
+    <div class="step-body">
+      <h3>วิเคราะห์ intermediate text</h3>
+      <p>ผลลัพธ์ควรมีโครงสร้างที่ดูเหมือน <code style="font-family:var(--font-mono);color:var(--yellow);font-size:0.85em">????_???{...}</code> ซึ่งตรงกับ format ของ flag แต่ตัวอักษรเลื่อนไปจากที่ควรจะเป็น — นั่นคือสัญญาณของ <strong>Caesar Cipher</strong> หรือ <strong>ROT13</strong></p>
+      <p>ROT13 เป็น substitution cipher ที่เลื่อนตัวอักษรไป 13 ตำแหน่ง เป็นที่นิยมใช้ใน obfuscation เพราะ encode = decode (symmetric)</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">04</div>
+    <div class="step-body">
+      <h3>Apply ROT13 และรับ Flag</h3>
+      <p>ใช้ ROT13 กับ intermediate text จาก Step 2 เพื่อรับ plaintext flag ในรูปแบบ <code style="font-family:var(--font-mono);color:var(--green);font-size:0.85em">KMUTT_CTF{...}</code></p>
+      <p>ใน CyberChef สามารถทำ Recipe: <code style="font-family:var(--font-mono);color:var(--yellow);font-size:0.82em">From Base64 → ROT13</code> ในขั้นตอนเดียว</p>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Interactive Decoder -->
+  <div class="decoder">
+    <div class="decoder-title">Interactive Decoder</div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <!-- Stage 1 -->
+    <div class="stage active" id="stage1">
+      <div class="stage-header">
+        <div class="stage-icon">1</div>
+        <div class="stage-label">Input — Intercepted Payload</div>
+      </div>
+      <div class="stage-output" id="out1">WFpIR0dfUEdTe1BlbGNnMF9OYTR5bGYxZl9GaHBwM2ZmfQ==</div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="stage" id="stage2">
+      <div class="stage-header">
+        <div class="stage-icon">2</div>
+        <div class="stage-label">After Base64 Decode</div>
+      </div>
+      <div class="stage-output" id="out2">— decode Base64 ก่อน —</div>
+    </div>
+
+    <!-- Stage 3 -->
+    <div class="stage" id="stage3">
+      <div class="stage-header">
+        <div class="stage-icon">3</div>
+        <div class="stage-label">After ROT13</div>
+      </div>
+      <div class="stage-output" id="out3">— apply ROT13 เพื่อดูผลลัพธ์ —</div>
+    </div>
+
+    <div class="btn-row" style="margin-top:1.25rem">
+      <button onclick="runStep1()">Step 1: Decode Base64</button>
+      <button onclick="runStep2()" id="btn-step2" disabled style="opacity:0.4">Step 2: Apply ROT13</button>
+      <button class="secondary" onclick="resetAll()">Reset</button>
+    </div>
+
+    <!-- Hint -->
+    <div style="margin-top:1rem">
+      <button class="secondary" onclick="toggleHint()">💡 แสดง hint</button>
+      <div class="hint-box" id="hint-box">
+        <div class="hint-label">// hint</div>
+        <p>ลองเปิด <a href="https://gchq.github.io/CyberChef/#recipe=From_Base64('A-Za-z0-9%2B/%3D',true,false)ROT13(true,true,false,13)&input=V0UxSVIwZGZVR2RUZTFCbGJHTm5NRjlPWVRSNWJHWXhabDlHYUdOak0yWm1mUT09" target="_blank" rel="noopener" style="color:var(--yellow)">CyberChef Recipe นี้</a> เพื่อดูผลลัพธ์แบบ live — ลอง trace ทีละขั้นตอน</p>
+      </div>
+    </div>
+
+    <!-- Submit -->
+    <div class="input-area">
+      <div class="input-label">// submit flag</div>
+      <input type="text" id="flag-input" placeholder="KMUTT_CTF{...}" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="btn-row">
+        <button onclick="submitFlag()">Submit Flag</button>
+        <button class="secondary" onclick="clearFlag()">Clear</button>
+      </div>
+      <div class="wrong-msg" id="wrong-msg">✗ Flag ไม่ถูกต้อง — ลองอีกครั้ง</div>
+    </div>
+
+    <div class="flag-result" id="flag-result">
+      <div class="fl-label">✓ Correct Flag!</div>
+      <div class="fl-flag" id="fl-flag-text"></div>
+      <div class="fl-msg">ยอดเยี่ยม! คุณสามารถถอดรหัส C2 command ที่ซ่อนอยู่ได้สำเร็จ<br>เทคนิค Base64 + ROT13 เป็น obfuscation ที่พบบ่อยมากใน malware จริง</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="text-align:center;margin-top:3rem">
+    <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:2px;color:var(--text-dim);text-transform:uppercase">
+      KMUTT — Cybersecurity Practice Lab · Blue Team Training
+    </div>
+  </div>
+
+</div>
+
+<script>
+const PAYLOAD = 'WFpIR0dfUEdTe1BlbGNnMF9OYTR5bGYxZl9GaHBwM2ZmfQ==';
+const FLAG    = 'KMUTT_CTF{Crypt0_An4lys1s_Succ3ss}';
+
+let step = 1;
+let decoded64 = '';
+
+function atob_safe(str) {
+  try { return atob(str); } catch(e) { return null; }
+}
+
+function rot13(str) {
+  return str.replace(/[a-zA-Z]/g, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+  });
+}
+
+function setProgress(pct) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function runStep1() {
+  decoded64 = atob_safe(PAYLOAD);
+  if (!decoded64) { alert('Base64 decode ล้มเหลว'); return; }
+
+  const el2 = document.getElementById('stage2');
+  const out2 = document.getElementById('out2');
+  out2.textContent = decoded64;
+  el2.classList.add('active');
+
+  const btn2 = document.getElementById('btn-step2');
+  btn2.disabled = false;
+  btn2.style.opacity = '1';
+
+  setProgress(50);
+  step = 2;
+}
+
+function runStep2() {
+  if (!decoded64) { runStep1(); return; }
+  const result = rot13(decoded64);
+
+  const el3 = document.getElementById('stage3');
+  const out3 = document.getElementById('out3');
+  out3.textContent = result;
+  el3.classList.add('active');
+
+  document.getElementById('stage1').classList.add('done');
+  document.getElementById('stage2').classList.add('done');
+  document.getElementById('stage3').classList.add('done');
+
+  setProgress(100);
+  step = 3;
+
+  document.getElementById('flag-input').value = result;
+}
+
+function resetAll() {
+  decoded64 = '';
+  step = 1;
+
+  document.getElementById('out2').textContent = '— decode Base64 ก่อน —';
+  document.getElementById('out3').textContent = '— apply ROT13 เพื่อดูผลลัพธ์ —';
+
+  ['stage2','stage3'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('active','done');
+  });
+  document.getElementById('stage1').classList.remove('done');
+
+  const btn2 = document.getElementById('btn-step2');
+  btn2.disabled = true;
+  btn2.style.opacity = '0.4';
+
+  setProgress(0);
+
+  document.getElementById('flag-input').value = '';
+  document.getElementById('flag-result').classList.remove('show');
+  document.getElementById('wrong-msg').classList.remove('show');
+}
+
+function submitFlag() {
+  const val = document.getElementById('flag-input').value.trim();
+  const resultEl = document.getElementById('flag-result');
+  const wrongEl  = document.getElementById('wrong-msg');
+
+  if (val === FLAG) {
+    document.getElementById('fl-flag-text').textContent = val;
+    resultEl.classList.add('show');
+    wrongEl.classList.remove('show');
+    if (step < 3) setProgress(100);
+  } else {
+    wrongEl.classList.add('show');
+    resultEl.classList.remove('show');
+    document.getElementById('flag-input').style.borderColor = 'rgba(255,77,109,0.6)';
+    setTimeout(() => {
+      document.getElementById('flag-input').style.borderColor = '';
+    }, 1200);
+  }
+}
+
+function clearFlag() {
+  document.getElementById('flag-input').value = '';
+  document.getElementById('flag-result').classList.remove('show');
+  document.getElementById('wrong-msg').classList.remove('show');
+}
+
+function toggleHint() {
+  const h = document.getElementById('hint-box');
+  h.classList.toggle('show');
+}
+
+function copyPayload() {
+  navigator.clipboard.writeText(PAYLOAD).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'copied!';
+    setTimeout(() => btn.textContent = 'copy', 1500);
+  });
+}
+
+document.getElementById('flag-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitFlag();
+});
+</script>
+</body>
+</html>
